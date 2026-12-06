@@ -6,7 +6,7 @@ metadata:
   name: nginx
 spec:
   containers:
-  - image: nginx
+  - image: docker.io/siddharth10031997/project-portfolio@sha256:4e615d1a4f338560dc4f382cac3869a7257ab561c5279b50ae9b770ae9cd165e
     name: nginx
     resources: {}
   dnsPolicy: ClusterFirst
