@@ -1,57 +1,35 @@
 # Kubernetes-CKA
 
-This repository contains Kubernetes practice manifests for CKA preparation and uses Argo CD to demonstrate GitOps.
+## Source of truth
 
-## Repository structure
+This repository is configured with Argo CD Continuous Delivery (CD). It is the source of truth for the Kubernetes resources deployed to the cluster.
 
-```text
-.
-├── apps/
-│   └── nginx/
-│       └── application.yaml
-├── manifests/
-│   ├── nginx/
-│   │   └── pod.yaml
-│   └── replicaset/
-│       └── replicaset.yaml
-├── docs/
-│   └── gitops-workflow.md
-└── README.md
-```
+Changes to manifests committed to the `main` branch are automatically detected and synchronized by Argo CD. The live cluster should follow the desired state stored in this repository.
 
-- `apps/` contains Argo CD `Application` resources that connect a Git repository path to a Kubernetes destination.
-- `manifests/` contains Kubernetes resources, grouped by application or practice topic. `manifests/nginx/` currently contains the original standalone nginx Pod. `manifests/replicaset/` contains the separate ReplicaSet exercise.
-- `docs/` contains explanations of the repository's GitOps workflow.
+## Structure
 
-## Organizing and applying manifests
+- `apps/` — Argo CD `Application` resources
+- `manifests/` — Kubernetes manifests
+- `docs/` — GitOps documentation
 
-Keep the Kubernetes resource YAML for an application together in its directory under `manifests/`. The `nginx` directory currently contains a **Pod**, not a Deployment or Service. A Pod runs a workload directly; a Deployment manages Pods through ReplicaSets and supports declarative rollout and replacement. No conversion was made, so the existing Pod configuration and intent remain intact.
+## Argo CD configuration
 
-The ReplicaSet exercise is separate from the nginx Argo CD Application. Apply it manually when practicing ReplicaSets:
+The nginx application is configured in `apps/nginx/application.yaml` to track:
 
-```bash
-kubectl apply -f manifests/replicaset/
-kubectl get replicasets
-kubectl get pods --selector=type=frontend
-```
+- Repository: this Git repository
+- Branch: `main`
+- Path: `manifests/nginx`
 
-## Deploying nginx with Argo CD
-
-The Argo CD Application in `apps/nginx/application.yaml` watches this repository's `main` branch and the `manifests/nginx` path. Once Argo CD is installed and its Application CRD is available, create the Application:
+After deploying the Argo CD Application resource, Argo CD continuously reconciles the nginx manifest with the cluster:
 
 ```bash
 kubectl apply -f apps/nginx/application.yaml
+kubectl get application nginx -n argocd
+kubectl get pods -n default
 ```
 
-Argo CD compares the desired resources in Git with the live cluster and synchronizes them. Automated synchronization and self-healing are enabled; pruning is disabled, so resources removed from Git are not automatically deleted.
-
-Check synchronization and workload status:
+The ReplicaSet exercise is separate and must be applied manually:
 
 ```bash
-kubectl get application nginx -n argocd
-kubectl describe application nginx -n argocd
-kubectl get pods -n default
-kubectl describe pod nginx -n default
+kubectl apply -f manifests/replicaset/
 ```
-
-The `kubectl get application` command requires Argo CD's Application CRD to be installed. For more detail on reconciliation, see [docs/gitops-workflow.md](docs/gitops-workflow.md).
