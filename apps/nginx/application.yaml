@@ -6,7 +6,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/SiddharthKhajuria/kubernetes-CKA.git
+    repoURL: https://github.com/SiddharthKhajuria/GitOps-repository.git
     targetRevision: main
     path: manifests/nginx
   destination:
