@@ -47,6 +47,8 @@ The policies application in `apps/kyverno-policies/application.yaml` deploys adm
 - Requires a signed CycloneDX SBOM attestation.
 - Requires a signed Trivy vulnerability-scan attestation.
 
+These policies use the Kyverno 1.20 CEL APIs (`ValidatingPolicy` and `ImageValidatingPolicy`) and replace the removed legacy `ClusterPolicy` API.
+
 The ReplicaSet exercise is separate and must be applied manually:
 
 ```bash

@@ -1,97 +1,124 @@
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
 metadata:
-  name: verify-image-supply-chain
+  name: verify-image-supply-chain-config
 spec:
-  validationFailureAction: Enforce
+  validationActions:
+    - Deny
   failurePolicy: Fail
-  background: true
-  rules:
-    - name: require-docker-hub-digest-and-resources
-      match:
-        any:
-          - resources:
-              kinds:
-                - Pod
-      validate:
-        message: "Images must come from docker.io/siddharth10031997, use an immutable sha256 digest, and declare CPU and memory requests and limits."
-        foreach:
-          - list: "request.object.spec.containers"
-            deny:
-              conditions:
-                any:
-                  - key: "{{ element.image }}"
-                    operator: NotMatches
-                    value: "docker.io/siddharth10031997/*@sha256:*"
-                  - key: "{{ element.resources.requests.cpu || '' }}"
-                    operator: Equals
-                    value: ""
-                  - key: "{{ element.resources.requests.memory || '' }}"
-                    operator: Equals
-                    value: ""
-                  - key: "{{ element.resources.limits.cpu || '' }}"
-                    operator: Equals
-                    value: ""
-                  - key: "{{ element.resources.limits.memory || '' }}"
-                    operator: Equals
-                    value: ""
-          - list: "request.object.spec.initContainers || `[]`"
-            deny:
-              conditions:
-                any:
-                  - key: "{{ element.image }}"
-                    operator: NotMatches
-                    value: "docker.io/siddharth10031997/*@sha256:*"
-                  - key: "{{ element.resources.requests.cpu || '' }}"
-                    operator: Equals
-                    value: ""
-                  - key: "{{ element.resources.requests.memory || '' }}"
-                    operator: Equals
-                    value: ""
-                  - key: "{{ element.resources.limits.cpu || '' }}"
-                    operator: Equals
-                    value: ""
-                  - key: "{{ element.resources.limits.memory || '' }}"
-                    operator: Equals
-                    value: ""
-          - list: "request.object.spec.ephemeralContainers || `[]`"
-            deny:
-              conditions:
-                any:
-                  - key: "{{ element.image }}"
-                    operator: NotMatches
-                    value: "docker.io/siddharth10031997/*@sha256:*"
-    - name: verify-signed-image-and-attestations
-      match:
-        any:
-          - resources:
-              kinds:
-                - Pod
-      verifyImages:
-        - imageReferences:
-            - "docker.io/siddharth10031997/*@sha256:*"
-          required: true
-          mutateDigest: false
-          attestors:
-            - entries:
-                - keyless:
-                    subject: "https://github.com/SiddharthKhajuria/GitOps-repository/*"
-                    issuer: "https://token.actions.githubusercontent.com"
-          attestations:
-            - predicateType: "https://cyclonedx.org/bom"
-              attestors:
-                - entries:
-                    - keyless:
-                        subject: "https://github.com/SiddharthKhajuria/GitOps-repository/*"
-                        issuer: "https://token.actions.githubusercontent.com"
-            - predicateType: "https://cosign.sigstore.dev/attestation/vuln/v1"
-              conditions:
-                - all:
-                    - key: "{{ scanner.uri || '' }}"
-                      operator: Contains
-                      value: "trivy"
-              attestors:
-                - entries:
-                    - keyless:
-                        subject: "https://github.com/SiddharthKhajuria/GitOps-repository/*"
-                        issuer: "https://token.actions.githubusercontent.com"
+  evaluation:
+    admission:
+      enabled: true
+    background:
+      enabled: true
+    mode: Kubernetes
+  autogen:
+    podControllers:
+      controllers:
+        - deployments
+        - daemonsets
+        - statefulsets
+        - replicasets
+        - jobs
+        - cronjobs
+  matchConstraints:
+    resourceRules:
+      - apiGroups:
+          - ""
+        apiVersions:
+          - v1
+        operations:
+          - CREATE
+          - UPDATE
+        resources:
+          - pods
+  validations:
+    - message: "Container images must come from docker.io/siddharth10031997 and use an immutable sha256 digest."
+      expression: >-
+        object.spec.containers.all(c,
+          c.image.startsWith('docker.io/siddharth10031997/') &&
+          c.image.contains('@sha256:')) &&
+        object.spec.?initContainers.orValue([]).all(c,
+          c.image.startsWith('docker.io/siddharth10031997/') &&
+          c.image.contains('@sha256:')) &&
+        object.spec.?ephemeralContainers.orValue([]).all(c,
+          c.image.startsWith('docker.io/siddharth10031997/') &&
+          c.image.contains('@sha256:'))
+    - message: "Every container must declare CPU and memory requests and limits."
+      expression: >-
+        object.spec.containers.all(c,
+          c.?resources.?requests.?cpu.orValue('') != '' &&
+          c.?resources.?requests.?memory.orValue('') != '' &&
+          c.?resources.?limits.?cpu.orValue('') != '' &&
+          c.?resources.?limits.?memory.orValue('') != '')
+        &&
+        object.spec.?initContainers.orValue([]).all(c,
+          c.?resources.?requests.?cpu.orValue('') != '' &&
+          c.?resources.?requests.?memory.orValue('') != '' &&
+          c.?resources.?limits.?cpu.orValue('') != '' &&
+          c.?resources.?limits.?memory.orValue('') != '')
+---
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: verify-image-supply-chain-signatures
+spec:
+  validationActions:
+    - Deny
+  failurePolicy: Fail
+  evaluation:
+    admission:
+      enabled: true
+    background:
+      enabled: true
+    mode: Kubernetes
+  webhookConfiguration:
+    timeoutSeconds: 15
+  matchConstraints:
+    resourceRules:
+      - apiGroups:
+          - ""
+        apiVersions:
+          - v1
+        operations:
+          - CREATE
+          - UPDATE
+        resources:
+          - pods
+  matchImageReferences:
+    - glob: "docker.io/siddharth10031997/*@sha256:*"
+  validationConfigurations:
+    mutateDigest: false
+    required: true
+    verifyDigest: true
+  attestors:
+    - name: githubActions
+      cosign:
+        keyless:
+          identities:
+            - subjectRegExp: '^https://github\.com/SiddharthKhajuria/GitOps-repository/.*'
+              issuer: "https://token.actions.githubusercontent.com"
+        ctlog:
+          url: "https://rekor.sigstore.dev"
+  attestations:
+    - name: cyclonedxSbom
+      intoto:
+        type: "https://cyclonedx.org/bom"
+    - name: trivyVulnerabilityScan
+      intoto:
+        type: "https://cosign.sigstore.dev/attestation/vuln/v1"
+  validations:
+    - message: "Image signature verification by GitHub Actions failed."
+      expression: >-
+        images.containers.map(image,
+          verifyImageSignatures(image, [attestors.githubActions])).all(e, e > 0)
+    - message: "Signed CycloneDX SBOM attestation verification failed."
+      expression: >-
+        images.containers.map(image,
+          verifyAttestationSignatures(image, attestations.cyclonedxSbom,
+          [attestors.githubActions])).all(e, e > 0)
+    - message: "Signed Trivy vulnerability scan attestation verification failed."
+      expression: >-
+        images.containers.map(image,
+          verifyAttestationSignatures(image, attestations.trivyVulnerabilityScan,
+          [attestors.githubActions])).all(e, e > 0)
