@@ -41,10 +41,11 @@ kubectl get pods -n kyverno
 The policies application in `apps/kyverno-policies/application.yaml` deploys admission rules from `manifests/policies/`. The included policy:
 
 - Requires container images to use immutable SHA-256 digests.
+- Allows images only from the `docker.io/siddharth10031997` Docker Hub repository.
 - Requires CPU and memory requests and limits.
 - Requires a keyless Sigstore signature from GitHub Actions.
 - Requires a signed CycloneDX SBOM attestation.
-- Requires a signed vulnerability-scan attestation.
+- Requires a signed Trivy vulnerability-scan attestation.
 
 The ReplicaSet exercise is separate and must be applied manually:
 
