@@ -1,0 +1,64 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: verify-image-supply-chain
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: require-digest-resources-and-supply-chain
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+      validate:
+        message: "Container images must use a digest and declare CPU and memory requests and limits."
+        foreach:
+          - list: "request.object.spec.containers"
+            deny:
+              conditions:
+                any:
+                  - key: "{{ element.image }}"
+                    operator: NotContains
+                    value: "@sha256:"
+                  - key: "{{ element.resources.requests.cpu || '' }}"
+                    operator: Equals
+                    value: ""
+                  - key: "{{ element.resources.requests.memory || '' }}"
+                    operator: Equals
+                    value: ""
+                  - key: "{{ element.resources.limits.cpu || '' }}"
+                    operator: Equals
+                    value: ""
+                  - key: "{{ element.resources.limits.memory || '' }}"
+                    operator: Equals
+                    value: ""
+    - name: verify-signed-image-and-attestations
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+      verifyImages:
+        - imageReferences:
+            - "*"
+          required: true
+          attestors:
+            - entries:
+                - keyless:
+                    subject: "https://github.com/SiddharthKhajuria/GitOps-repository/*"
+                    issuer: "https://token.actions.githubusercontent.com"
+          attestations:
+            - predicateType: "https://cyclonedx.org/bom"
+              attestors:
+                - entries:
+                    - keyless:
+                        subject: "https://github.com/SiddharthKhajuria/GitOps-repository/*"
+                        issuer: "https://token.actions.githubusercontent.com"
+            - predicateType: "https://cosign.sigstore.dev/attestation/vuln/v1"
+              attestors:
+                - entries:
+                    - keyless:
+                        subject: "https://github.com/SiddharthKhajuria/GitOps-repository/*"
+                        issuer: "https://token.actions.githubusercontent.com"

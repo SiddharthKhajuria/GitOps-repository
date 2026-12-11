@@ -14,19 +14,37 @@ Changes to manifests committed to the `main` branch are automatically detected a
 
 ## Argo CD configuration
 
-The nginx application is configured in `apps/nginx/application.yaml` to track:
+The myapp application is configured in `apps/myapp/application.yaml` to track:
 
 - Repository: this Git repository
 - Branch: `main`
-- Path: `manifests/nginx`
+- Path: `manifests/myapp`
 
-After deploying the Argo CD Application resource, Argo CD continuously reconciles the nginx manifest with the cluster:
+After deploying the Argo CD Application resource, Argo CD continuously reconciles the myapp manifest with the cluster:
 
 ```bash
-kubectl apply -f apps/nginx/application.yaml
-kubectl get application nginx -n argocd
+kubectl apply -f apps/myapp/application.yaml
+kubectl get application myapp -n argocd
 kubectl get pods -n default
 ```
+
+The myapp workload is a three-replicas Deployment and includes container resource requests and limits.
+
+Kyverno is installed by the Argo CD application in `apps/kyverno/application.yaml`:
+
+```bash
+kubectl apply -f apps/kyverno/application.yaml
+kubectl get application kyverno -n argocd
+kubectl get pods -n kyverno
+```
+
+The policies application in `apps/kyverno-policies/application.yaml` deploys admission rules from `manifests/policies/`. The included policy:
+
+- Requires container images to use immutable SHA-256 digests.
+- Requires CPU and memory requests and limits.
+- Requires a keyless Sigstore signature from GitHub Actions.
+- Requires a signed CycloneDX SBOM attestation.
+- Requires a signed vulnerability-scan attestation.
 
 The ReplicaSet exercise is separate and must be applied manually:
 
