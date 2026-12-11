@@ -16,7 +16,7 @@ spec:
     spec:
       containers:
         - name: myapp
-          image: docker.io/siddharth10031997/project-portfolio@sha256:eef5bd2a947574a7f2a3c64a78421c4ce83720cded9d7356a4eb9e35b552cdc1
+          image: docker.io/siddharth10031997/project-portfolio@sha256:87d3cddcaf3cc3002f0f603f9fed7f090c37e17083cb73d2d75658bc9d76990c
           ports:
             - containerPort: 80
           resources:
