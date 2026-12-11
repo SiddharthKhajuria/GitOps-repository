@@ -83,7 +83,7 @@ spec:
       cosign:
         keyless:
           identities:
-            - subjectRegExp: '^https://github\.com/SiddharthKhajuria/GitOps-repository/.*'
+            - subjectRegExp: '^https://github\.com/SiddharthKhajuria/Project-Portfolio/\.github/workflows/publish-image\.yml@refs/heads/main$'
               issuer: "https://token.actions.githubusercontent.com"
         ctlog:
           url: "https://rekor.sigstore.dev"
