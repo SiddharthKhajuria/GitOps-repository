@@ -44,19 +44,6 @@ spec:
         object.spec.?ephemeralContainers.orValue([]).all(c,
           c.image.startsWith('docker.io/siddharth10031997/') &&
           c.image.contains('@sha256:'))
-    - message: "Every container must declare CPU and memory requests and limits."
-      expression: >-
-        object.spec.containers.all(c,
-          c.?resources.?requests.?cpu.orValue('') != '' &&
-          c.?resources.?requests.?memory.orValue('') != '' &&
-          c.?resources.?limits.?cpu.orValue('') != '' &&
-          c.?resources.?limits.?memory.orValue('') != '')
-        &&
-        object.spec.?initContainers.orValue([]).all(c,
-          c.?resources.?requests.?cpu.orValue('') != '' &&
-          c.?resources.?requests.?memory.orValue('') != '' &&
-          c.?resources.?limits.?cpu.orValue('') != '' &&
-          c.?resources.?limits.?memory.orValue('') != '')
 ---
 apiVersion: policies.kyverno.io/v1
 kind: ImageValidatingPolicy
@@ -111,14 +98,30 @@ spec:
     - message: "Image signature verification by GitHub Actions failed."
       expression: >-
         images.containers.map(image,
+          verifyImageSignatures(image, [attestors.githubActions])).all(e, e > 0) &&
+        images.?initContainers.orValue([]).map(image,
+          verifyImageSignatures(image, [attestors.githubActions])).all(e, e > 0) &&
+        images.?ephemeralContainers.orValue([]).map(image,
           verifyImageSignatures(image, [attestors.githubActions])).all(e, e > 0)
-    - message: "Signed CycloneDX SBOM attestation verification failed."
+    - message: "Every image must have a signed CycloneDX SBOM attestation."
       expression: >-
         images.containers.map(image,
+          verifyAttestationSignatures(image, attestations.cyclonedxSbom,
+          [attestors.githubActions])).all(e, e > 0) &&
+        images.?initContainers.orValue([]).map(image,
+          verifyAttestationSignatures(image, attestations.cyclonedxSbom,
+          [attestors.githubActions])).all(e, e > 0) &&
+        images.?ephemeralContainers.orValue([]).map(image,
           verifyAttestationSignatures(image, attestations.cyclonedxSbom,
           [attestors.githubActions])).all(e, e > 0)
     - message: "Signed Trivy vulnerability scan attestation verification failed."
       expression: >-
         images.containers.map(image,
+          verifyAttestationSignatures(image, attestations.trivyVulnerabilityScan,
+          [attestors.githubActions])).all(e, e > 0) &&
+        images.?initContainers.orValue([]).map(image,
+          verifyAttestationSignatures(image, attestations.trivyVulnerabilityScan,
+          [attestors.githubActions])).all(e, e > 0) &&
+        images.?ephemeralContainers.orValue([]).map(image,
           verifyAttestationSignatures(image, attestations.trivyVulnerabilityScan,
           [attestors.githubActions])).all(e, e > 0)

@@ -42,9 +42,8 @@ The policies application in `apps/kyverno-policies/application.yaml` deploys adm
 
 - Requires container images to use immutable SHA-256 digests.
 - Allows images only from the `docker.io/siddharth10031997` Docker Hub repository.
-- Requires CPU and memory requests and limits.
 - Requires a keyless Sigstore signature from GitHub Actions.
-- Requires a signed CycloneDX SBOM attestation.
+- Requires a signed CycloneDX SBOM attestation for every regular, init, and ephemeral container image.
 - Requires a signed Trivy vulnerability-scan attestation.
 
 These policies use the Kyverno 1.20 CEL APIs (`ValidatingPolicy` and `ImageValidatingPolicy`) and replace the removed legacy `ClusterPolicy` API.
