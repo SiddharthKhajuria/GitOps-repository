@@ -1,4 +1,4 @@
-# Kubernetes-CKA
+# GitOps-repository
 
 ## Source of truth
 
